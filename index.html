@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Polo Bordcomputer</title>
+<meta name="claude:search" content="Bordcomputer für den VW Polo 6R 1.4 im Handybrowser. Zeigt Durchschnittsverbrauch, Momentanverbrauch, Kühlmittel- und Öltemperatur live aus einem Bluetooth-LE-OBD-Adapter (ELM327). Mit Demo-Modus, Kalibrierung per Tankbeleg und Diagnoseprotokoll. Große Ziffern auf Petrol.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b2a2e);--ink:light-dark(#0c1f22,#f1f7f6);--mut:light-dark(#46595c,#a9c2c2);--hero:light-dark(#0b5d63,#0f4348);--line:light-dark(#c9d5d5,#2b5055);--cold:light-dark(#2478b8,#6cb8ef);--ok:light-dark(#0b7d72,#5fd0bd);--hot:light-dark(#c42b1c,#ff8a75)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+header,.hero,.temps,.more{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+header{background:var(--hero);color:#fff;display:flex;align-items:center;gap:12px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:4px}
+h1{font-size:17px;margin:0}#status{flex:1;font-size:14px;color:#d5e9e8}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+button.main{background:#fff;color:#0b3f44;border-color:#fff}
+:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+@media(max-width:600px){header{flex-wrap:wrap}h1{flex:1}#status{order:1;flex:0 0 100%}}
+.hero{background:var(--hero);color:#fff;padding-top:12px;padding-bottom:24px}
+.hero p{margin:0}.big{font-size:clamp(88px,31vw,176px);line-height:1;font-weight:700;letter-spacing:-.04em}
+.unit{font-size:18px;color:#d5e9e8}.sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.sub b{display:block;font-size:26px;line-height:1.2}.sub span{font-size:14px;color:#d5e9e8}
+.temps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:28px;padding-top:24px;padding-bottom:24px}
+.temps h2{font-size:17px;margin:0}.t{font-size:60px;line-height:1.1;font-weight:700}
+.bar{height:16px;border-radius:8px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--c,var(--cold))}
+.note{margin:6px 0 0;color:var(--mut);font-size:15px}
+.more{border-top:1px solid var(--line);padding-top:8px;padding-bottom:max(32px,env(safe-area-inset-bottom,0px))}
+details{border-bottom:1px solid var(--line);padding:4px 0}summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
+label{display:block;margin:8px 0 4px}input{font:inherit;width:100%;max-width:240px;min-height:44px;padding:8px 12px;border:1px solid var(--mut);border-radius:8px;background:var(--bg);color:inherit}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+pre{font:13px/1.45 ui-monospace,Menlo,monospace;overflow:auto;max-height:280px;border:1px solid var(--line);padding:12px;user-select:text;-webkit-user-select:text}
+#msg{margin:0;padding:12px 20px;background:light-dark(#fbe6e2,#5a221b)}
+@media(orientation:landscape) and (max-height:520px){main{display:grid;grid-template-columns:3fr 2fr}.more,#msg{grid-column:1/-1}.big{font-size:104px}.temps{grid-template-columns:1fr;gap:12px;padding-top:12px;padding-bottom:12px}.t{font-size:44px}}
+</style></head><body>
+<header><h1>Polo</h1><span id="status" role="status">Nicht verbunden</span><button id="demo">Demo</button><button id="connect" class="main">Verbinden</button></header>
+<main>
+<p id="msg" role="alert" hidden></p>
+<section class="hero"><p>Durchschnittsverbrauch</p><p><span class="big" id="avg">–</span> <span class="unit">l/100 km</span></p>
+<div class="sub"><div><b id="now">–</b><span id="nowu">l/100 km jetzt</span></div><div><b id="km">0,0</b><span>km Fahrt</span></div><div><b id="speed">–</b><span>km/h</span></div></div></section>
+<section class="temps">
+<div><h2>Kühlmittel</h2><div class="t" id="cool">–</div><div class="bar"><i id="coolb"></i></div><p class="note" id="cooln">Noch kein Wert</p></div>
+<div><h2>Motoröl</h2><div class="t" id="oil">–</div><div class="bar"><i id="oilb"></i></div><p class="note" id="oiln">Noch kein Wert</p></div>
+</section>
+<section class="more">
+<div class="row"><button id="reset">Fahrt zurücksetzen</button></div>
+<details><summary>Verbrauch kalibrieren</summary><p>Vor dem Volltanken zurücksetzen, die Tankfüllung mit laufender App fahren, wieder volltanken und die Werte eintragen.</p>
+<label for="lit">Getankte Liter</label><input id="lit" inputmode="decimal"><label for="odo">Gefahrene km laut Tacho</label><input id="odo" inputmode="decimal">
+<div class="row"><button id="cal">Übernehmen</button><button id="calreset">Kalibrierung löschen</button></div>
+<p class="note">Zähler seit Volltanken: <span id="tank">0 km</span>. Korrekturfaktor: <span id="fac">1,00</span></p><button id="tankreset">Tankzähler zurücksetzen</button></details>
+<details><summary>Öltemperatur suchen</summary><p>Probiert im Stand VW-eigene Leseabfragen durch. Sie sind für deinen Motor nicht bestätigt. Vergleiche einen Treffer bei kaltem Motor mit der Außentemperatur.</p><button id="probe">Suche starten</button><p class="note" id="proben"></p></details>
+<details><summary>Diagnoseprotokoll</summary><p id="meth" class="note"></p><button id="copy">Protokoll kopieren</button><pre id="log" tabindex="0"></pre></details>
+<p class="note">Der Verbrauch ist ein Schätzwert. Bediene die App nur im Stand und zieh den Adapter ab, wenn das Auto länger steht.</p>
+</section></main>
+<script>
+{
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=(v,d=1)=>v==null||!isFinite(v)?'–':v.toFixed(d).replace('.',',');
+// --- Speicher ---
+const KEY='polo-obd-v1';
+let S={trip:{l:0,km:0},tank:{l:0,km:0},f:1,oil:null};
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let demo=false,demoS=null;
+const store=()=>demo?demoS:S;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const lines=[];
+function log(s){lines.push(new Date().toLocaleTimeString('de-DE')+' '+s);if(lines.length>600)lines.shift();if($('log').closest('details').open)$('log').textContent=lines.join('\n')}
+$('log').closest('details').addEventListener('toggle',()=>$('log').textContent=lines.join('\n'));
+const msg=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
+const status=t=>$('status').textContent=t;
+
+// --- Bluetooth LE ---
+const B='-0000-1000-8000-00805f9b34fb',u=x=>'0000'+x+B;
+const SERVICES=[u('fff0'),u('ffe0'),u('18f0'),'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+let device=null,tx=null,rxs=[],buf='',waiter=null,running=false,wanted=false,session=0,lock=null;
+function onData(e){const v=e.target.value;for(let i=0;i<v.byteLength;i++){const c=v.getUint8(i);if(c)buf+=String.fromCharCode(c)}
+  if(buf.includes('>')){const r=buf.slice(0,buf.indexOf('>'));buf='';waiter?.(r)}}
+async function write(ch,s){const d=new TextEncoder().encode(s);
+  for(let i=0;i<d.length;i+=20){const p=d.slice(i,i+20);
+    if(ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(p);
+    else if(ch.writeValueWithResponse)await ch.writeValueWithResponse(p);else await ch.writeValue(p)}}
+let chain=Promise.resolve();
+const cmd=(c,ms=2500)=>{const p=chain.then(()=>raw(c,ms));chain=p.catch(()=>{});return p};
+async function raw(c,ms){if(!tx)throw Error('Keine Verbindung');
+  buf='';let to;const ans=new Promise(r=>{waiter=r;to=setTimeout(()=>r(null),ms)});
+  try{await write(tx,c+'\r');const r=await ans;log(c+' → '+(r==null?'(keine Antwort)':r.trim().replace(/[\r\n]+/g,' | ')));return r}
+  finally{clearTimeout(to);waiter=null}}
+async function openLink(){
+  const g=await device.gatt.connect(),pairs=[];rxs=[];tx=null;
+  for(const id of SERVICES){let s;try{s=await g.getPrimaryService(id)}catch{continue}
+    const cs=await s.getCharacteristics();log('Dienst '+id.slice(0,8));
+    for(const n of cs)if(n.properties.notify||n.properties.indicate){
+      const ws=cs.filter(c=>c.properties.write||c.properties.writeWithoutResponse).sort((a,b)=>(b!==n)-(a!==n));
+      if(ws.length)pairs.push([n,ws])}}
+  for(const [n,ws] of pairs){
+    try{await n.startNotifications()}catch{continue}
+    n.addEventListener('characteristicvaluechanged',onData);rxs.push(n);
+    for(const w of ws){tx=w;try{await cmd('ATE0',1500);const r=await cmd('ATI',1500);if(r&&/ELM|OBD|STN|v\d/i.test(r))return}catch(e){log(String(e))}}
+    n.removeEventListener('characteristicvaluechanged',onData)}
+  tx=null;throw Error('Der Adapter antwortet nicht. Ist es ein ELM327-Adapter mit Bluetooth LE?')}
+
+// --- OBD ---
+let sup=new Set(),proto='',D={};
+function hex(r,prefix){if(!r)return null;
+  for(const l of r.split(/[\r\n]+/)){const h=l.replace(/\s/g,'').toUpperCase(),i=h.indexOf(prefix);if(i>=0&&/^[0-9A-F]+$/.test(h)){const m=h.slice(i+prefix.length).match(/../g);if(m)return m.map(x=>parseInt(x,16))}}return null}
+const pid=async p=>hex(await cmd('01'+p),'41'+p);
+async function init(){
+  await cmd('ATZ',4000);for(const c of ['ATE0','ATL0','ATS0','ATH0','ATSP0'])await cmd(c);
+  status('Suche Steuergerät …');sup=new Set();
+  let b=hex(await cmd('0100',15000),'4100');if(!b)return false;
+  for(let base=0;b;base+=32){for(let i=0;i<32;i++)if(b[i>>3]>>(7-i%8)&1)sup.add(base+i+1);
+    if(base>=64||!sup.has(base+32))break;b=await pid((base+32).toString(16).padStart(2,'0').toUpperCase())}
+  proto=((await cmd('ATDPN'))||'').trim().replace(/^A/,'');
+  $('meth').textContent='Verbrauch aus: '+method()+'. Öltemperatur als Standardwert: '+(sup.has(0x5c)?'ja':'nein')+'. Protokoll: '+proto;
+  log('Unterstützte Werte: '+[...sup].map(x=>x.toString(16).toUpperCase()).join(' '));return true}
+const method=()=>sup.has(0x5e)?'Kraftstoffrate':sup.has(0x10)?'Luftmasse':sup.has(0x0b)?'Saugrohrdruck (geschätzt)':'nicht verfügbar';
+const DISP=1.39,VE=.8,AFR=14.1,RHO=745; // Hubraum l, Füllgrad (Annahme), E10
+function litersPerHour(d){
+  if(d.rpm==null)return null;if(d.rpm<200)return 0;
+  if(d.rate!=null)return d.rate;
+  if(d.fs===4&&d.rpm>1200&&d.map!=null&&d.map<40)return 0; // Schubabschaltung
+  let air=d.maf;
+  if(air==null&&d.map!=null)air=d.map*DISP*VE*(d.rpm/120)/(.28705*((d.iat??25)+273.15));
+  return air==null?null:air/AFR/RHO*3600}
+const OILS=[['2211BD','6211BD'],['22202F','62202F'],['22F45C','62F45C']];
+const oilVal=(c,b)=>{if(!b)return null;const v=c==='22F45C'?b[0]-40:b.length>1?(b[0]*256+b[1]-2731)/10:null;return v!=null&&v>-40&&v<170?v:null};
+async function readOil(o){try{await cmd('ATSH7E0');return oilVal(o[0],hex(await cmd(o[0]),o[1]))}finally{await cmd('ATSH7DF')}}
+
+let last=0;
+function integrate(d,t){const lh=litersPerHour(d),dt=(t-last)/1000;d.lh=lh;
+  if(last&&dt<5&&lh!=null&&d.v!=null)for(const c of [store().trip,store().tank]){c.l+=lh*dt/3600;c.km+=d.v*dt/3600}
+  last=t}
+async function loop(id){let n=0,miss=0;last=0;
+  const alive=()=>running&&id===session;
+  while(alive()){
+    const r=await pid('0C');if(!alive())return;
+    if(!r){last=0;if(++miss>=4){D={};render();status('Keine Daten. Zündung an?');await sleep(3000);if(!alive())return;if(await init()){miss=0;status('Verbunden')}}continue}
+    miss=0;D.rpm=(r[0]*256+r[1])/4;
+    let b=await pid('0D');D.v=b?b[0]:null;
+    if(sup.has(0x5e)){b=await pid('5E');D.rate=b?(b[0]*256+b[1])/20:null}
+    else if(sup.has(0x10)){b=await pid('10');D.maf=b?(b[0]*256+b[1])/100:null}
+    else if(sup.has(0x0b)){b=await pid('0B');D.map=b?b[0]:null;if(sup.has(3)){b=await pid('03');D.fs=b?b[0]:null}}
+    if(n%12===0){b=await pid('05');D.cool=b?b[0]-40:null;
+      if(sup.has(0x0f)){b=await pid('0F');D.iat=b?b[0]-40:null}
+      if(sup.has(0x5c)){b=await pid('5C');D.oil=b?b[0]-40:null}
+      else if(S.oil&&proto==='6')D.oil=await readOil(S.oil);
+      save()}
+    n++;if(!alive())return;integrate(D,performance.now());render();await sleep(60)}}
+async function start(){const id=++session;msg('');status('Verbinde …');chain=Promise.resolve();
+  await openLink();if(id!==session)return;const ok=await init();if(id!==session)return;
+  status(ok?'Verbunden':'Keine Daten. Zündung an?');running=true;
+  loop(id).catch(e=>{log(String(e));if(id===session&&wanted)reconnect()})}
+let rec=false;
+async function reconnect(){if(rec)return;rec=true;running=false;session++;tx=null;D={};render();
+  for(let i=0;wanted;i++){status('Verbindung verloren. Neuer Versuch …');await sleep(Math.min(2000+i*1000,10000));if(!wanted)break;
+    try{await start();break}catch(e){log(String(e));try{device.gatt.disconnect()}catch{}}}
+  rec=false}
+const onDrop=()=>{waiter?.(null);if(wanted&&running)reconnect()};
+async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wanted)keepAwake();save()});
+addEventListener('pagehide',save);
+function stop(){wanted=running=false;session++;tx=null;waiter?.(null);try{device?.gatt.disconnect()}catch{}lock?.release?.();save();D={};render();status('Getrennt');$('connect').textContent='Verbinden'}
+$('connect').onclick=async()=>{
+  if(wanted)return stop();if(demo)stopDemo();
+  if(!navigator.bluetooth)return msg('Dieser Browser kann kein Bluetooth. Öffne die Seite auf dem iPhone mit der kostenlosen App Bluefy, auf Android mit Chrome.');
+  try{device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES});
+    device.removeEventListener('gattserverdisconnected',onDrop);device.addEventListener('gattserverdisconnected',onDrop);
+    wanted=true;$('connect').textContent='Trennen';keepAwake();await start()}
+  catch(e){log(String(e));if(e.name==='NotFoundError'&&!wanted)return;stop();msg(e.message||'Verbindung fehlgeschlagen.')}};
+
+// --- Anzeige ---
+function temp(id,v,hot,warm,none){$(id).textContent=v==null?'–':Math.round(v)+' °C';const b=$(id+'b');b.style.width=v==null?'0':Math.max(3,Math.min(100,v/130*100))+'%';
+  b.style.setProperty('--c',v>=hot?'var(--hot)':v>=warm?'var(--ok)':'var(--cold)');
+  $(id+'n').textContent=v==null?none:v>=hot?'Sehr heiß':v>=warm?'Betriebswarm':'Noch kalt, Motor schonen'}
+function render(){const s=store(),on=running||demo;
+  $('avg').textContent=s.trip.km>=.3?fmt(s.trip.l/s.trip.km*100*s.f):'–';$('km').textContent=fmt(s.trip.km);
+  $('speed').textContent=fmt(D.v,0);const roll=D.v>5;
+  $('now').textContent=fmt(D.lh==null?null:D.lh*s.f*(roll?100/D.v:1));$('nowu').textContent=D.lh!=null&&!roll?'l/h im Stand':'l/100 km jetzt';
+  temp('cool',D.cool,112,75,'Noch kein Wert');
+  temp('oil',D.oil,130,75,on&&running&&D.rpm!=null?'Dein Auto sendet keinen Wert. Unten kannst du danach suchen.':'Noch kein Wert');
+  $('tank').textContent=fmt(s.tank.km)+' km';$('fac').textContent=fmt(s.f,2)}
+
+// --- Demo ---
+let dt0;
+function startDemo(){demo=true;msg('');demoS={trip:{l:1.12,km:18.4},tank:{l:14,km:231},f:1};last=0;let k=0;status('Demo mit Beispielwerten');$('demo').textContent='Demo aus';
+  const tick=()=>{k+=.05;const v=62+22*Math.sin(k);D={rpm:v*34,v,map:44+16*Math.cos(k),iat:22,cool:Math.min(91,84+k),oil:Math.min(96,71+k)};integrate(D,performance.now());render()};tick();dt0=setInterval(tick,400)}
+function stopDemo(){clearInterval(dt0);demo=false;D={};last=0;$('demo').textContent='Demo';status('Nicht verbunden');render()}
+$('demo').onclick=()=>{if(demo)return stopDemo();if(wanted)stop();startDemo()};
+
+// --- Bedienung ---
+const num=id=>parseFloat($(id).value.replace(',','.'));
+let armed=0;
+$('reset').onclick=()=>{clearTimeout(armed);if(armed){armed=0;store().trip={l:0,km:0};save();render();$('reset').textContent='Fahrt zurücksetzen'}
+  else{$('reset').textContent='Nochmal tippen zum Löschen';armed=setTimeout(()=>{armed=0;$('reset').textContent='Fahrt zurücksetzen'},4000)}};
+$('tankreset').onclick=()=>{store().tank={l:0,km:0};save();render()};
+$('calreset').onclick=()=>{store().f=1;save();render()};
+$('cal').onclick=()=>{const s=store(),l=num('lit'),k=num('odo');
+  if(!(l>0&&k>0))return msg('Trag Liter und Kilometer ein.');if(s.tank.km<50)return msg('Die App braucht mindestens 50 gemessene Kilometer.');
+  const f=(l/k)/(s.tank.l/s.tank.km);if(!(f>.5&&f<2))return msg('Die Werte passen nicht zusammen. Bitte prüfe Liter und Kilometer.');
+  msg('');s.f=f;s.tank={l:0,km:0};save();render()};
+$('probe').onclick=async()=>{const say=t=>$('proben').textContent=t;
+  if(!running)return say('Erst mit dem Auto verbinden.');if(D.v!==0)return say('Nur im Stand möglich.');
+  if(sup.has(0x5c))return say('Nicht nötig, dein Auto sendet den Standardwert.');if(proto!=='6')return say('Mit diesem Fahrzeugprotokoll nicht möglich.');
+  say('Suche …');S.oil=null;
+  // Hauptschleife anhalten, damit sich die Abfragen nicht mischen
+  running=false;const id=++session;await chain;let hit=null;
+  try{for(const o of OILS){const v=await readOil(o);if(v!=null){hit=v;S.oil=o;break}}}catch(e){log(String(e))}
+  if(!wanted||id!==session)return;save();
+  say(hit==null?'Kein Wert gefunden. Kopiere mir das Diagnoseprotokoll.':'Möglicher Treffer: '+fmt(hit)+' °C. Bitte auf Plausibilität prüfen.');
+  running=true;loop(id).catch(e=>{log(String(e));if(id===session&&wanted)reconnect()})};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Kopiert'}catch{getSelection().selectAllChildren($('log'));$('copy').textContent='Markiert, bitte kopieren'}setTimeout(()=>$('copy').textContent='Protokoll kopieren',2000)};
+render();if(!navigator.bluetooth)startDemo();
+}
+</script></body></html>
